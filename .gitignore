@@ -29,6 +29,17 @@ data/**
 *.log
 
 ##########################
+# DVC FILES
+
+# DVC cache and temp files
+/dvc.lock
+
+# Keep DVC tracking files
+!*.dvc
+!dvc.yaml
+!.dvcignore
+
+##########################
 # Common files
 
 # IntelliJ
@@ -159,3 +170,18 @@ venv.bak/
 
 # mlflow local runs
 mlruns/*
+
+##########################
+# DOCKER
+
+# Docker volumes and data
+.docker/
+docker-compose.override.yml
+
+# Environment files with secrets
+.env.prod
+.env.local
+*.env
+
+# Docker build cache
+.dockercache/

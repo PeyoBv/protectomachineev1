@@ -1,0 +1,382 @@
+# ==========================================
+# Docker Compose - Orquestación Completa del Proyecto Kedro ML
+# ==========================================
+# Servicios:
+#   1. kedro-app: Ejecuta pipelines de ML
+#   2. kedro-viz: Visualización interactiva
+#   3. airflow-webserver: UI de Airflow
+#   4. airflow-scheduler: Orquestador de tareas
+#   5. postgres: Base de datos para Airflow
+#   6. jupyter: Notebooks interactivos
+#
+# Uso:
+#   docker-compose up -d              # Iniciar todos los servicios
+#   docker-compose up kedro-viz       # Solo visualización
+#   docker-compose logs -f kedro-app  # Ver logs
+#   docker-compose down               # Detener todo
+
+version: '3.8'
+
+# ==========================================
+# SERVICIOS
+# ==========================================
+services:
+  
+  # ==========================================
+  # SERVICIO 1: Kedro ML Application
+  # ==========================================
+  kedro-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: protectomachineev1:latest
+    container_name: kedro-ml-app
+    
+    # Variables de entorno
+    environment:
+      - KEDRO_ENV=base
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=INFO
+    
+    # Volúmenes para persistencia
+    volumes:
+      # Datos del proyecto (lectura/escritura)
+      - ./data:/app/data
+      # Logs persistentes
+      - kedro-logs:/app/logs
+      # Configuración local (si existe)
+      - ./conf/local:/app/conf/local
+      # DVC cache (opcional)
+      - ./dvc-cache:/app/.dvc/cache
+    
+    # Comando por defecto: ejecutar pipeline completo
+    command: kedro run --pipeline=full_pipeline
+    
+    # Política de reinicio
+    restart: on-failure
+    
+    # Límites de recursos
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 4G
+        reservations:
+          cpus: '1.0'
+          memory: 2G
+    
+    # Redes
+    networks:
+      - kedro-network
+    
+    # Healthcheck
+    healthcheck:
+      test: ["CMD", "python", "-c", "import protectomachineev1; print('OK')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+  # ==========================================
+  # SERVICIO 2: Kedro-Viz (Visualización)
+  # ==========================================
+  kedro-viz:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: protectomachineev1:latest
+    container_name: kedro-viz-server
+    
+    # Puertos expuestos
+    ports:
+      - "4141:4141"
+    
+    # Variables de entorno
+    environment:
+      - KEDRO_ENV=base
+      - PYTHONUNBUFFERED=1
+    
+    # Volúmenes (solo lectura para visualización)
+    volumes:
+      - ./data:/app/data:ro
+      - ./logs:/app/logs:ro
+      - ./conf:/app/conf:ro
+    
+    # Comando: iniciar servidor de Kedro-Viz
+    command: kedro viz run --host=0.0.0.0 --port=4141 --no-browser
+    
+    # Política de reinicio
+    restart: unless-stopped
+    
+    # Redes
+    networks:
+      - kedro-network
+    
+    # Healthcheck
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4141"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # ==========================================
+  # SERVICIO 3: PostgreSQL (Base de datos para Airflow)
+  # ==========================================
+  postgres:
+    image: postgres:15-alpine
+    container_name: airflow-postgres
+    
+    # Variables de entorno
+    environment:
+      - POSTGRES_USER=airflow
+      - POSTGRES_PASSWORD=airflow
+      - POSTGRES_DB=airflow
+    
+    # Volumen para persistir datos de la BD
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    
+    # Puerto expuesto (opcional, para debugging)
+    ports:
+      - "5432:5432"
+    
+    # Redes
+    networks:
+      - kedro-network
+    
+    # Healthcheck
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    
+    # Política de reinicio
+    restart: unless-stopped
+
+  # ==========================================
+  # SERVICIO 4: Airflow Init (One-time setup)
+  # ==========================================
+  airflow-init:
+    image: apache/airflow:2.10.2-python3.12
+    container_name: airflow-init
+    
+    # Variables de entorno
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=LocalExecutor
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@postgres/airflow
+      - AIRFLOW__CORE__FERNET_KEY=81HqDtbqAywKSOumSha3BhWNOdQ26slT6K0YaZeZyPs=
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      - AIRFLOW_HOME=/opt/airflow
+      - _AIRFLOW_DB_MIGRATE=true
+      - _AIRFLOW_WWW_USER_CREATE=true
+      - _AIRFLOW_WWW_USER_USERNAME=admin
+      - _AIRFLOW_WWW_USER_PASSWORD=admin
+    
+    # Volúmenes
+    volumes:
+      - ./airflow:/opt/airflow
+      - ./dags:/opt/airflow/dags
+      - airflow-logs:/opt/airflow/logs
+    
+    # Comando: inicializar BD y crear usuario admin
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        echo "Initializing Airflow database..."
+        airflow db migrate
+        
+        echo "Creating admin user..."
+        airflow users create \
+          --username admin \
+          --password admin \
+          --firstname Admin \
+          --lastname User \
+          --role Admin \
+          --email admin@example.com || true
+        
+        echo "Airflow initialization complete!"
+    
+    # Redes
+    networks:
+      - kedro-network
+    
+    # Dependencias
+    depends_on:
+      postgres:
+        condition: service_healthy
+    
+    # No reiniciar (solo corre una vez)
+    restart: "no"
+
+  # ==========================================
+  # SERVICIO 5: Airflow Webserver
+  # ==========================================
+  airflow-webserver:
+    image: apache/airflow:2.10.2-python3.12
+    container_name: airflow-webserver
+    
+    # Puertos expuestos
+    ports:
+      - "8080:8080"
+    
+    # Variables de entorno
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=LocalExecutor
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@postgres/airflow
+      - AIRFLOW__CORE__FERNET_KEY=81HqDtbqAywKSOumSha3BhWNOdQ26slT6K0YaZeZyPs=
+      - AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=True
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      - AIRFLOW__WEBSERVER__SECRET_KEY=airflow_secret_key_change_in_production
+      - AIRFLOW_HOME=/opt/airflow
+    
+    # Volúmenes
+    volumes:
+      # DAGs del proyecto
+      - ./dags:/opt/airflow/dags:ro
+      # Logs de Airflow
+      - airflow-logs:/opt/airflow/logs
+      # Proyecto Kedro (para que Airflow pueda ejecutarlo)
+      - ./src:/opt/airflow/kedro_project/src:ro
+      - ./conf:/opt/airflow/kedro_project/conf:ro
+      - ./data:/opt/airflow/kedro_project/data
+      - ./pyproject.toml:/opt/airflow/kedro_project/pyproject.toml:ro
+    
+    # Comando: iniciar webserver
+    command: webserver
+    
+    # Redes
+    networks:
+      - kedro-network
+    
+    # Dependencias
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    
+    # Healthcheck
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    
+    # Política de reinicio
+    restart: unless-stopped
+
+  # ==========================================
+  # SERVICIO 6: Airflow Scheduler
+  # ==========================================
+  airflow-scheduler:
+    image: apache/airflow:2.10.2-python3.12
+    container_name: airflow-scheduler
+    
+    # Variables de entorno (iguales al webserver)
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=LocalExecutor
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@postgres/airflow
+      - AIRFLOW__CORE__FERNET_KEY=81HqDtbqAywKSOumSha3BhWNOdQ26slT6K0YaZeZyPs=
+      - AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=True
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      - AIRFLOW_HOME=/opt/airflow
+    
+    # Volúmenes (iguales al webserver)
+    volumes:
+      - ./dags:/opt/airflow/dags:ro
+      - airflow-logs:/opt/airflow/logs
+      - ./src:/opt/airflow/kedro_project/src:ro
+      - ./conf:/opt/airflow/kedro_project/conf:ro
+      - ./data:/opt/airflow/kedro_project/data
+      - ./pyproject.toml:/opt/airflow/kedro_project/pyproject.toml:ro
+    
+    # Comando: iniciar scheduler
+    command: scheduler
+    
+    # Redes
+    networks:
+      - kedro-network
+    
+    # Dependencias
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    
+    # Healthcheck
+    healthcheck:
+      test: ["CMD", "airflow", "jobs", "check", "--job-type", "SchedulerJob"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    
+    # Política de reinicio
+    restart: unless-stopped
+
+  # ==========================================
+  # SERVICIO 7: Jupyter Lab (Desarrollo opcional)
+  # ==========================================
+  jupyter:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: protectomachineev1:latest
+    container_name: kedro-jupyter
+    
+    # Puertos expuestos
+    ports:
+      - "8888:8888"
+    
+    # Variables de entorno
+    environment:
+      - KEDRO_ENV=base
+      - JUPYTER_ENABLE_LAB=yes
+    
+    # Volúmenes
+    volumes:
+      - ./notebooks:/app/notebooks
+      - ./data:/app/data
+      - ./conf:/app/conf
+    
+    # Comando: iniciar Jupyter Lab
+    command: kedro jupyter lab --ip=0.0.0.0 --port=8888 --allow-root --no-browser
+    
+    # Redes
+    networks:
+      - kedro-network
+    
+    # Política de reinicio
+    restart: unless-stopped
+    
+    # Usuario root (necesario para Jupyter)
+    user: root
+
+# ==========================================
+# REDES
+# ==========================================
+networks:
+  kedro-network:
+    name: kedro-ml-network
+    driver: bridge
+
+# ==========================================
+# VOLÚMENES PERSISTENTES
+# ==========================================
+volumes:
+  # Logs de Kedro
+  kedro-logs:
+    driver: local
+  
+  # Base de datos de Airflow
+  postgres-data:
+    driver: local
+  
+  # Logs de Airflow
+  airflow-logs:
+    driver: local

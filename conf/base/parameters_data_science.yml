@@ -1,12 +1,76 @@
 model_options:
   test_size: 0.2
-  random_state: 3
-  features:
-    - engines
-    - passenger_capacity
-    - crew
-    - d_check_complete
-    - moon_clearance_complete
-    - iata_approved
-    - company_rating
+  random_state: 42
+  target_column: "price_cleaned"
+  
+  # Configuración de GridSearchCV para regresión
+  cv_folds: 5
+  scoring: "r2"
+  
+  # ===== PARÁMETROS PARA REGRESIÓN =====
+  # Parámetros para GridSearch de cada modelo
+  ridge_alphas: [0.1, 1.0, 10.0]
+  lasso_alphas: [0.01, 0.1, 1.0]
+  dt_max_depths: [5, 10, 15]
+  rf_n_estimators: [100, 150]
+  rf_max_depths: [5, 10]
+  
+  # ===== PARÁMETROS PARA CLASIFICACIÓN =====
+  # Scoring específico para clasificación
+  classification_scoring: "f1_weighted"
+  
+  # LogisticRegression
+  lr_C: [0.1, 1.0, 10.0]
+  
+  # SVC
+  svc_C: [0.1, 1.0]
+  svc_kernel: ['linear', 'rbf']
+  
+  # KNeighborsClassifier
+  knn_n_neighbors: [3, 5, 7]
+  
+  # DecisionTreeClassifier y RandomForestClassifier
+  # Usan dt_max_depths, rf_n_estimators y rf_max_depths definidos arriba
+  
+  # Features numéricas para el modelo de predicción de precios
+  numeric_features:
+    - accommodates
+    - bathrooms  
+    - bedrooms
+    - beds
+    - minimum_nights
+    - availability_365
     - review_scores_rating
+    - calculated_host_listings_count
+    - amenities_count
+    - total_reviews
+    - reviews_per_month
+  
+  # Features categóricas
+  categorical_features:
+    - property_type_grouped
+    - room_type
+    - host_is_superhost_cleaned
+    - instant_bookable_cleaned
+  
+  # Configuración del modelo (legacy - para compatibilidad)
+  regression_model:
+    type: "RandomForestRegressor"
+    params:
+      n_estimators: 100
+      max_depth: 10
+      random_state: 42
+  
+  # Límites para filtrado de datos
+  price_limits:
+    min_price: 10
+    max_price: 2000
+  
+  # Configuración para clasificación (superhost)
+  classification_target: "host_is_superhost_cleaned"
+  classification_model:
+    type: "RandomForestClassifier"
+    params:
+      n_estimators: 100
+      max_depth: 8
+      random_state: 42

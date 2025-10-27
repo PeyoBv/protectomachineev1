@@ -1,0 +1,139 @@
+# ==========================================
+# .dockerignore - Archivos excluidos de la imagen Docker
+# ==========================================
+# Similar a .gitignore, este archivo indica qué NO copiar al contenedor
+# Esto reduce el tamaño de la imagen y el tiempo de build
+
+# ==========================================
+# Git y control de versiones
+# ==========================================
+.git
+.gitignore
+.gitattributes
+.github/
+
+# ==========================================
+# Ambientes virtuales de Python
+# ==========================================
+venv/
+env/
+ENV/
+.venv/
+*.virtualenv
+
+# ==========================================
+# Archivos de Python compilados
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+
+# ==========================================
+# IDEs y editores
+# ==========================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# ==========================================
+# Jupyter Notebooks
+# ==========================================
+.ipynb_checkpoints
+notebooks/.ipynb_checkpoints/
+*.ipynb
+
+# ==========================================
+# Pytest y testing
+# ==========================================
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# ==========================================
+# Logs y archivos temporales
+# ==========================================
+logs/
+*.log
+*.tmp
+tmp/
+
+# ==========================================
+# Airflow (si se ejecuta localmente)
+# ==========================================
+airflow/
+airflow.db
+airflow.cfg
+
+# ==========================================
+# DVC - No copiar cache local
+# ==========================================
+# .dvc/cache/  # Descomentar si no quieres el cache en la imagen
+.dvc/tmp/
+
+# ==========================================
+# Datos - Incluir solo raw data, excluir procesados
+# ==========================================
+# Si tus datos son muy grandes, descomenta estas líneas
+# data/02_intermediate/
+# data/03_primary/
+# data/04_feature/
+# data/05_model_input/
+# data/06_models/
+# data/07_model_output/
+# data/08_reporting/
+
+# ==========================================
+# Documentación y archivos markdown
+# ==========================================
+*.md
+!README.md  # Excepto README.md que sí lo incluimos
+docs/
+AIRFLOW_GUIDE.md
+DVC_GUIDE.md
+
+# ==========================================
+# Docker
+# ==========================================
+Dockerfile
+.dockerignore
+docker-compose.yml
+
+# ==========================================
+# CI/CD
+# ==========================================
+.github/
+.gitlab-ci.yml
+Jenkinsfile
+
+# ==========================================
+# Archivos de configuración local
+# ==========================================
+.env
+.env.local
+*.env
+
+# ==========================================
+# Archivos grandes y binarios
+# ==========================================
+*.pkl
+*.pickle
+*.h5
+*.hdf5
+*.parquet.bak
+*.csv.bak
+
+# ==========================================
+# Otros
+# ==========================================
+TODO.md
+NOTES.md

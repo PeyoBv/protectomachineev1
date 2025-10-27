@@ -1,30 +1,26 @@
 from kedro.pipeline import Node, Pipeline
 
 from .nodes import (
-    compare_passenger_capacity_exp,
-    compare_passenger_capacity_go,
-    create_confusion_matrix,
+    create_price_distribution_plot,
+    create_neighborhood_analysis_plot,
 )
 
 
 def create_pipeline(**kwargs) -> Pipeline:
-    """This is a simple pipeline which generates a pair of plots"""
+    """Pipeline de reporting para proyecto Airbnb Seattle"""
     return Pipeline(
         [
             Node(
-                func=compare_passenger_capacity_exp,
-                inputs="preprocessed_shuttles",
-                outputs="shuttle_passenger_capacity_plot_exp",
+                func=create_price_distribution_plot,
+                inputs="listings_cleaned",
+                outputs="price_distribution_plot",
+                name="create_price_distribution_plot_node",
             ),
             Node(
-                func=compare_passenger_capacity_go,
-                inputs="preprocessed_shuttles",
-                outputs="shuttle_passenger_capacity_plot_go",
-            ),
-            Node(
-                func=create_confusion_matrix,
-                inputs="companies",
-                outputs="dummy_confusion_matrix",
+                func=create_neighborhood_analysis_plot,
+                inputs="listings_cleaned",
+                outputs="neighborhood_analysis_plot",
+                name="create_neighborhood_analysis_plot_node",
             ),
         ]
     )

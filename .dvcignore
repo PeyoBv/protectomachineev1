@@ -1,0 +1,16 @@
+# Add patterns of files dvc should ignore, which could improve
+# the performance. Learn more at
+# https://dvc.org/doc/user-guide/dvcignore
+
+# Archivos que DVC debe ignorar
+*.log
+.idea/
+__pycache__/
+*.pyc
+.kedro/
+.ipynb_checkpoints/
+*.DS_Store
+.vscode/
+*.swp
+*.swo
+*~

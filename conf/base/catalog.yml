@@ -39,58 +39,7 @@
 # (transcoding), templating and a way to reuse arguments that are frequently repeated. See more here:
 # https://docs.kedro.org/en/stable/data/data_catalog.html
 
-companies:
-  type: pandas.CSVDataset
-  filepath: data/01_raw/companies.csv
-
-shuttles:
-  type: pandas.ExcelDataset
-  filepath: data/01_raw/shuttles.xlsx
-  load_args:
-    engine: openpyxl
-
-preprocessed_companies:
-  type: pandas.ParquetDataset
-  filepath: data/02_intermediate/preprocessed_companies.parquet
-
-preprocessed_shuttles:
-  type: pandas.ParquetDataset
-  filepath: data/02_intermediate/preprocessed_shuttles.parquet
-
-model_input_table:
-  type: pandas.ParquetDataset
-  filepath: data/03_primary/model_input_table.parquet
-
-regressor:
-  type: pickle.PickleDataset
-  filepath: data/06_models/regressor.pickle
-  versioned: true
-
-shuttle_passenger_capacity_plot_exp:
-  type: plotly.PlotlyDataset
-  filepath: data/08_reporting/shuttle_passenger_capacity_plot_exp.json
-  versioned: true
-  plotly_args:
-    type: bar
-    fig:
-      x: shuttle_type
-      y: passenger_capacity
-      orientation: h
-    layout:
-      xaxis_title: Shuttles
-      yaxis_title: Average passenger capacity
-      title: Shuttle Passenger capacity
-
-shuttle_passenger_capacity_plot_go:
-  type: plotly.JSONDataset
-  filepath: data/08_reporting/shuttle_passenger_capacity_plot_go.json
-  versioned: true
-
-dummy_confusion_matrix:
-  type: matplotlib.MatplotlibWriter
-  filepath: data/08_reporting/dummy_confusion_matrix.png
-  versioned: true
-# --- Datasets del proyecto ---
+# ===== DATOS RAW AIRBNB SEATTLE =====
 listings:
   type: pandas.CSVDataset
   filepath: data/01_raw/listings.csv
@@ -109,16 +58,192 @@ calendar:
   load_args:
     encoding: utf-8
 
-# --- salidas preprocesadas ---
-listings_preprocessed:
+# ===== DATOS VALIDADOS (después de data_engineering) =====
+listings_validated:
   type: pandas.ParquetDataset
-  filepath: data/03_primary/listings_preprocessed.parquet
+  filepath: data/02_intermediate/listings_validated.parquet
 
-reviews_preprocessed:
+reviews_validated:
   type: pandas.ParquetDataset
-  filepath: data/03_primary/reviews_preprocessed.parquet
+  filepath: data/02_intermediate/reviews_validated.parquet
 
-calendar_preprocessed:
+calendar_validated:
   type: pandas.ParquetDataset
-  filepath: data/03_primary/calendar_preprocessed.parquet
+  filepath: data/02_intermediate/calendar_validated.parquet
+
+# ===== DATOS PROCESADOS (después de data_processing) =====
+listings_cleaned:
+  type: pandas.ParquetDataset
+  filepath: data/02_intermediate/listings_cleaned.parquet
+
+reviews_processed:
+  type: pandas.ParquetDataset
+  filepath: data/02_intermediate/reviews_processed.parquet
+
+calendar_processed:
+  type: pandas.ParquetDataset
+  filepath: data/02_intermediate/calendar_processed.parquet
+
+# ===== DATOS PRIMARIOS (MODEL READY) =====
+model_input_table:
+  type: pandas.ParquetDataset
+  filepath: data/03_primary/model_input_table.parquet
+
+features_engineered:
+  type: pandas.ParquetDataset
+  filepath: data/03_primary/features_engineered.parquet
+
+# ===== MODELOS =====
+trained_models_dict:
+  type: pickle.PickleDataset
+  filepath: data/06_models/trained_models_dict.pickle
+  versioned: true
+
+# Métricas de regresión guardadas en reporting
+regression_metrics:
+  type: pandas.CSVDataset
+  filepath: data/08_reporting/regression_metrics.csv
+  save_args:
+    index: False
+  versioned: true
+
+# Métricas legacy (mantener para compatibilidad si es necesario)
+models_evaluation_metrics:
+  type: pandas.CSVDataset
+  filepath: data/07_model_output/models_evaluation_metrics.csv
+  save_args:
+    index: False
+
+price_regressor:
+  type: pickle.PickleDataset
+  filepath: data/06_models/price_regressor.pickle
+  versioned: true
+
+superhost_classifier:
+  type: pickle.PickleDataset
+  filepath: data/06_models/superhost_classifier.pickle
+  versioned: true
+
+# ===== CLASSIFICATION DATASETS =====
+classification_features_engineered:
+  type: pandas.ParquetDataset
+  filepath: data/03_primary/classification_features_engineered.parquet
+
+X_train_clf:
+  type: pandas.ParquetDataset
+  filepath: data/05_model_input/X_train_clf.parquet
+
+X_test_clf:
+  type: pandas.ParquetDataset
+  filepath: data/05_model_input/X_test_clf.parquet
+
+y_train_clf:
+  type: pickle.PickleDataset
+  filepath: data/05_model_input/y_train_clf.pickle
+
+y_test_clf:
+  type: pickle.PickleDataset
+  filepath: data/05_model_input/y_test_clf.pickle
+
+# ===== DS_CLASSIFICATION OUTPUTS =====
+trained_classification_models_dict:
+  type: pickle.PickleDataset
+  filepath: data/06_models/trained_classification_models_dict.pickle
+  versioned: true
+
+classification_metrics:
+  type: pandas.CSVDataset
+  filepath: data/08_reporting/classification_metrics.csv
+  save_args:
+    index: False
+  versioned: true
+
+best_model_confusion_matrix:
+  type: pandas.CSVDataset
+  filepath: data/08_reporting/best_model_confusion_matrix.csv
+  save_args:
+    index: True
+  versioned: true
+
+# ===== REPORTES =====
+price_distribution_plot:
+  type: plotly.JSONDataset
+  filepath: data/08_reporting/price_distribution_plot.json
+  versioned: true
+
+neighborhood_analysis_plot:
+  type: plotly.JSONDataset
+  filepath: data/08_reporting/neighborhood_analysis_plot.json
+  versioned: true
+
+model_performance_plot:
+  type: matplotlib.MatplotlibWriter
+  filepath: data/08_reporting/model_performance.png
+  versioned: true
+
+# ===== DATASETS ADICIONALES PARA NOTEBOOK =====
+# Training/Test splits for regression
+X_train_regression:
+  type: pickle.PickleDataset
+  filepath: data/05_model_input/X_train_regression.pickle
+  versioned: false
+
+y_train_regression:
+  type: pickle.PickleDataset
+  filepath: data/05_model_input/y_train_regression.pickle
+  versioned: false
+
+X_test_regression:
+  type: pickle.PickleDataset
+  filepath: data/05_model_input/X_test_regression.pickle
+  versioned: false
+
+y_test_regression:
+  type: pickle.PickleDataset
+  filepath: data/05_model_input/y_test_regression.pickle
+  versioned: false
+
+# Training/Test splits for classification
+X_train_classification:
+  type: pickle.PickleDataset
+  filepath: data/05_model_input/X_train_classification.pickle
+  versioned: false
+
+y_train_classification:
+  type: pickle.PickleDataset
+  filepath: data/05_model_input/y_train_classification.pickle
+  versioned: false
+
+X_test_classification:
+  type: pickle.PickleDataset
+  filepath: data/05_model_input/X_test_classification.pickle
+  versioned: false
+
+y_test_classification:
+  type: pickle.PickleDataset
+  filepath: data/05_model_input/y_test_classification.pickle
+  versioned: false
+
+# Model predictions (to be generated by pipelines)
+predictions_regression:
+  type: pickle.PickleDataset
+  filepath: data/07_model_output/predictions_regression.pickle
+  versioned: true
+
+predictions_proba_classification:
+  type: pickle.PickleDataset
+  filepath: data/07_model_output/predictions_proba_classification.pickle
+  versioned: true
+
+predictions_classification:
+  type: pickle.PickleDataset
+  filepath: data/07_model_output/predictions_classification.pickle
+  versioned: true
+
+# Model comparison summary
+model_comparison_summary:
+  type: pandas.CSVDataset
+  filepath: data/08_reporting/model_comparison_summary.csv
+  save_args:
+    index: False
 

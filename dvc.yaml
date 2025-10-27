@@ -1,0 +1,111 @@
+# DVC Pipeline para proyecto Kedro Machine Learning Airbnb Seattle
+# Este archivo define los stages del pipeline con versionado de datos/modelos
+
+stages:
+  # ===== STAGE 1: DATA ENGINEERING =====
+  data_engineering:
+    cmd: python -m kedro run --pipeline=data_engineering
+    deps:
+      - data/01_raw/listings.csv
+      - data/01_raw/reviews.csv
+      - data/01_raw/calendar.csv
+      - src/protectomachineev1/pipelines/data_engineering
+    outs:
+      - data/02_intermediate/listings_validated.parquet
+      - data/02_intermediate/reviews_validated.parquet
+      - data/02_intermediate/calendar_validated.parquet
+    desc: "Validación y limpieza inicial de datos raw"
+
+  # ===== STAGE 2: DATA PROCESSING =====
+  data_processing:
+    cmd: python -m kedro run --pipeline=data_processing
+    deps:
+      - data/02_intermediate/listings_validated.parquet
+      - data/02_intermediate/reviews_validated.parquet
+      - src/protectomachineev1/pipelines/data_processing
+    outs:
+      - data/02_intermediate/listings_cleaned.parquet
+      - data/02_intermediate/reviews_processed.parquet
+      - data/03_primary/model_input_table.parquet
+    desc: "Transformación y feature engineering"
+
+  # ===== STAGE 3: TRAIN REGRESSION MODELS =====
+  train_regression:
+    cmd: python -m kedro run --pipeline=data_science
+    deps:
+      - data/03_primary/model_input_table.parquet
+      - src/protectomachineev1/pipelines/data_science
+      - conf/base/parameters_data_science.yml
+    params:
+      - model_options.test_size
+      - model_options.random_state
+      - model_options.target_column
+      - model_options.ridge_alphas
+      - model_options.lasso_alphas
+      - model_options.dt_max_depths
+      - model_options.rf_n_estimators
+      - model_options.rf_max_depths
+    outs:
+      - data/06_models/trained_models_dict.pickle
+    metrics:
+      - data/08_reporting/regression_metrics.csv:
+          cache: false
+    plots:
+      - data/08_reporting/regression_metrics.csv:
+          x: Model
+          y: R2_Test
+    desc: "Entrenamiento de 5 modelos de regresión con GridSearchCV"
+
+  # ===== STAGE 4: PREPARE CLASSIFICATION DATA =====
+  prepare_classification:
+    cmd: python -m kedro run --to-nodes=prepare_classification_target_node
+    deps:
+      - data/03_primary/model_input_table.parquet
+      - src/protectomachineev1/pipelines/classification
+    outs:
+      - data/05_model_input/X_train_clf.parquet
+      - data/05_model_input/X_test_clf.parquet
+      - data/05_model_input/y_train_clf.pickle
+      - data/05_model_input/y_test_clf.pickle
+    desc: "Preparación de datos para clasificación de superhost"
+
+  # ===== STAGE 5: TRAIN CLASSIFICATION MODELS =====
+  train_classification:
+    cmd: python -m kedro run --pipeline=ds_classification
+    deps:
+      - data/05_model_input/X_train_clf.parquet
+      - data/05_model_input/y_train_clf.pickle
+      - src/protectomachineev1/pipelines/ds_classification
+      - conf/base/parameters_data_science.yml
+    params:
+      - model_options.classification_scoring
+      - model_options.lr_C
+      - model_options.svc_C
+      - model_options.svc_kernel
+      - model_options.knn_n_neighbors
+      - model_options.dt_max_depths
+      - model_options.rf_n_estimators
+      - model_options.rf_max_depths
+    outs:
+      - data/06_models/trained_classification_models_dict.pickle
+    metrics:
+      - data/08_reporting/classification_metrics.csv:
+          cache: false
+      - data/08_reporting/best_model_confusion_matrix.csv:
+          cache: false
+    plots:
+      - data/08_reporting/classification_metrics.csv:
+          x: Model
+          y: F1_Score_Test
+    desc: "Entrenamiento de 5 modelos de clasificación con GridSearchCV"
+
+  # ===== STAGE 6: GENERATE REPORTS =====
+  reporting:
+    cmd: python -m kedro run --pipeline=reporting
+    deps:
+      - data/02_intermediate/listings_cleaned.parquet
+      - src/protectomachineev1/pipelines/reporting
+    outs:
+      - data/08_reporting/price_distribution_plot.json
+      - data/08_reporting/neighborhood_analysis_plot.json
+    desc: "Generación de visualizaciones y reportes"
